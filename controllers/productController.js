@@ -2,7 +2,9 @@ const Product = require("../models/Product");
 
 exports.getAllProducts = async (req, res) => {
   try {
-    const products = await Product.find();
+    const filter = {};
+    if (req.query.category) filter.category = req.query.category;
+    const products = await Product.find(filter).sort({ createdAt: -1 });
     res.status(200).json(products);
   } catch (error) {
     res
@@ -38,8 +40,7 @@ exports.createProduct = async (req, res) => {
       description,
       image,
       category,
-      countInStock: Number(countInStock),
-      user: req.user._id,
+      countInStock: Number(countInStock) || 0,
     });
 
     const createdProduct = await product.save();
@@ -57,14 +58,13 @@ exports.updateProduct = async (req, res) => {
 
     if (product) {
       product.name = req.body.name ?? product.name;
-      product.price = req.body.price ?? product.price;
+      if (req.body.price !== undefined) product.price = Number(req.body.price);
       product.description = req.body.description ?? product.description;
       product.image = req.body.image ?? product.image;
       product.category = req.body.category ?? product.category;
 
-      if (req.body.countInStock !== undefined) {
-        product.countInStock =
-          Number(product.countInStock || 0) + Number(req.body.countInStock);
+      if (req.body.countInStock !== undefined && req.body.countInStock !== "") {
+        product.countInStock = Number(req.body.countInStock);
       }
 
       const updatedProduct = await product.save(); // Save to MongoDB

@@ -66,7 +66,17 @@ const getCart = async (req, res) => {
   }
 };
 
+const clearCart = async (req, res) => {
+  try {
+    await Cart.findOneAndDelete({ user: req.user.id });
+    res.status(200).json({ items: [] });
+  } catch (error) {
+    res.status(500).json({ message: "Error clearing cart", error: error.message });
+  }
+};
+
 module.exports = {
   addToCart,
   getCart,
+  clearCart,
 };

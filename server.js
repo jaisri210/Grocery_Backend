@@ -13,6 +13,7 @@ const orderRoutes = require("./routes/orderRoutes");
 const userRoutes = require("./routes/userRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
+const pushRoutes = require("./routes/pushRoutes");
 
 // Fail fast with a clear message when the server is not configured
 for (const key of ["MONGO_URL", "JWT_SECRET"]) {
@@ -45,6 +46,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/uploads", uploadRoutes);
+app.use("/api/push", pushRoutes);
 app.use("/images", express.static(path.join(__dirname, "assets")));
 
 // Global error handler

@@ -5,6 +5,30 @@ const Cart = require("../models/Cart");
 const Product = require("../models/Product");
 const User = require("../models/User");
 const { getOrCreateSettings } = require("./settingsController");
+const { notifyAdmins, notifyUser, safely } = require("../utils/push");
+
+const METHOD_LABELS = { cod: "Cash on Delivery", razorpay: "Paid online", upi: "UPI", bank: "Bank transfer" };
+const shortId = (order) => `#${String(order._id).slice(-8).toUpperCase()}`;
+const fmt = (settings, n) => `${settings.currency?.symbol ?? ""}${Number(n).toFixed(2)}`;
+
+const STATUS_MESSAGES = {
+  Confirmed: "has been confirmed and is being prepared ✅",
+  Shipped: "is on the way 🚚",
+  Delivered: "has been delivered. Enjoy! 🎉",
+  Cancelled: "has been cancelled. Contact us if you have questions.",
+};
+
+// Tell admins about a new (or newly paid) order
+const alertAdminsNewOrder = (order, settings, customerName) =>
+  safely(
+    notifyAdmins({
+      title: `🛒 New order ${fmt(settings, order.totalPrice)}`,
+      body: `${customerName || "A customer"} · ${order.items.length} item(s) · ${METHOD_LABELS[order.paymentMethod] || order.paymentMethod}`,
+      url: `/admin/orders/${order._id}`,
+      tag: `order-${order._id}`,
+      sound: "order", // louder chime + stays on screen
+    }),
+  );
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -102,6 +126,7 @@ exports.createOrder = async (req, res) => {
 
     await order.save();
     await Cart.findOneAndDelete({ user: req.user._id });
+    alertAdminsNewOrder(order, settings, req.user.name);
     res.status(201).json({ order });
   } catch (error) {
     const msg = error?.error?.description || error.message;
@@ -138,6 +163,16 @@ exports.verifyPayment = async (req, res) => {
     await order.save();
     await Cart.findOneAndDelete({ user: req.user._id });
 
+    alertAdminsNewOrder(order, settings, req.user.name);
+    safely(
+      notifyUser(order.user, {
+        title: `Payment received for order ${shortId(order)}`,
+        body: `We received ${fmt(settings, order.totalPrice)}. Thank you!`,
+        url: "/orders",
+        tag: `order-${order._id}`,
+      }),
+    );
+
     res.json({ order });
   } catch (error) {
     res.status(500).json({ message: "Verification error", error: error.message });
@@ -156,6 +191,8 @@ exports.updateOrderStatus = async (req, res) => {
     if (!order) return res.status(404).json({ message: "Order not found" });
 
     const { status, isPaid } = req.body;
+    const previousStatus = order.status;
+    const wasPaid = order.isPaid;
     if (status) {
       order.status = status;
       if (status === "Delivered") {
@@ -176,6 +213,30 @@ exports.updateOrderStatus = async (req, res) => {
     }
 
     await order.save();
+
+    // let the customer know
+    const settings = await getOrCreateSettings();
+    const storeName = settings.store?.name || "Our store";
+    if (status && status !== previousStatus && STATUS_MESSAGES[status]) {
+      safely(
+        notifyUser(order.user, {
+          title: `${storeName}: order ${status.toLowerCase()}`,
+          body: `Your order ${shortId(order)} ${STATUS_MESSAGES[status]}`,
+          url: "/orders",
+          tag: `order-${order._id}`,
+        }),
+      );
+    } else if (!wasPaid && order.isPaid && order.status !== "Delivered") {
+      safely(
+        notifyUser(order.user, {
+          title: `${storeName}: payment confirmed`,
+          body: `We received your payment of ${fmt(settings, order.totalPrice)} for order ${shortId(order)}.`,
+          url: "/orders",
+          tag: `order-${order._id}`,
+        }),
+      );
+    }
+
     await order.populate("user", "name email");
     res.json(order);
   } catch (error) {

@@ -1,5 +1,6 @@
 const User = require("../models/User");
 const Cart = require("../models/Cart");
+const PushSubscription = require("../models/PushSubscription");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 
@@ -113,6 +114,7 @@ const deleteUser = async (req, res) => {
       return res.status(400).json({ message: "Admin accounts cannot be deleted here" });
 
     await Cart.deleteOne({ user: user._id });
+    await PushSubscription.deleteMany({ user: user._id });
     await user.deleteOne();
     res.json({ message: "User deleted" });
   } catch (error) {

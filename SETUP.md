@@ -67,6 +67,21 @@ For UPI and bank transfers, customers pay you directly. Confirm the payment in *
 
 ---
 
+## Push notifications
+
+Works out of the box, with no accounts or keys to set up.
+
+- **Store owner:** Admin → **Notifications** → turn on alerts for this device (do it on your phone too). You get an alert for every new order and every successful online payment.
+- **Customers:** after logging in, they tap the bell in the header, on the order success page or on **My Orders**. They're notified when an order is confirmed, shipped, delivered or cancelled, and when a payment is confirmed.
+- **Announcements:** Admin → Notifications → **Send to all customers** for offers and news.
+
+Notes:
+- Notifications need the live site on **https** (Vercel, Netlify and Render all provide it) or `localhost`.
+- **iPhone/iPad:** Apple only allows web notifications after the customer taps **Share → Add to Home Screen** and opens the store from there (iOS 16.4+). Android, Windows and Mac work in the browser.
+- Push keys are created automatically and stored in the database. To manage them yourself, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (e.g. `mailto:you@shop.com`) on the backend.
+
+---
+
 ## Forgot the admin password?
 
 On the computer that has the backend `.env` file:
@@ -84,5 +99,5 @@ Running `npm run reset-admin` with no arguments asks the questions instead.
 ## Going live
 
 - **Backend:** Render, Railway or any Node host. Set the environment variables from `.env.example`. Uploaded images are stored in the database, so they survive redeploys.
-- **Frontends:** Vercel, Netlify or Render static sites. Build with `npm run build` and set `VITE_API_URL` to your live backend URL. Configure the host to send all routes to `index.html` (single-page app).
+- **Frontends:** Vercel, Netlify or Render static sites. Build with `npm run build` and set `VITE_API_URL` to your live backend URL. `vercel.json` is included, so page links and refreshes work on Vercel. On other hosts, send all routes to `index.html` (single-page app).
 - Optional: set `CORS_ORIGINS` on the backend to your shop and admin URLs.
